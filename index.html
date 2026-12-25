@@ -1,1310 +1,676 @@
-import React, { useState, useMemo } from 'react';
-import {
-  Eye,
-  GraduationCap,
-  Plus,
-  Search,
-  Edit3,
-  Trash2,
-  Printer,
-  Download,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Award,
-  X,
-  Upload,
-  Settings,
-  Image as ImageIcon
-} from 'lucide-react';
-
-// --- MASTER DATA GURU (BISA DITAMBAH VIA IMPOR CSV/EXCEL) ---
-const INITIAL_TEACHERS = [
-  { id: 1, guru: 'Drs. Budi Santoso', nip: '19700512 199501 1 002', mapel: 'Matematika' },
-  { id: 2, guru: 'Siti Aminah, S.Pd.', nip: '19820819 200902 2 005', mapel: 'Bahasa Indonesia' },
-  { id: 3, guru: 'Agus Prasetyo, S.Pd.', nip: '19881103 201503 1 001', mapel: 'IPA' },
-  { id: 4, guru: 'Rina Wijaya, S.Pd.', nip: '19850421 201001 2 008', mapel: 'Bahasa Inggris' },
-  { id: 5, guru: 'Hendra Gunawan, S.Pd.', nip: '19790910 200604 1 003', mapel: 'IPS' }
-];
-
-// --- KONSTANTA INDIKATOR PMM & FOKUS PERILAKU ---
-const PMM_FOKUS_MAP = {
-  'Penerapan Disiplin Positif': [
-    'Guru melakukan refleksi dinamika kelas untuk menerapkan kesepakatan kelas',
-    'Guru melakukan penguatan positif terhadap perilaku yang sesuai atau mendukung kesepakatan kelas',
-    'Guru memfasilitasi peserta didik menyadari konsekuensi dan memperbaiki perilaku melanggarnya'
-  ],
-  'Keteraturan Suasana Kelas': [
-    'Guru melakukan komunikasi positif untuk membangun suasana kelas yang kondusif',
-    'Guru melakukan strategi pengelompokan untuk mengaktifkan keterlibatan peserta didik',
-    'Guru membuat dan mengingatkan aturan/kesepakatan kelas'
-  ],
-  'Umpan Balik Konstruktif': [
-    'Guru memberikan umpan balik spesifik & berorientasi tujuan',
-    'Guru memberikan umpan balik yang fokus pada proses atau usaha peserta didik',
-    'Guru menunjukkan kesediaan mendiskusikan umpan balik dengan peserta didik'
-  ],
-  'Perhatian dan Kepedulian': [
-    'Guru menunjukkan empati untuk mendapatkan pemahaman utuh tentang peserta didik',
-    'Guru menunjukkan pemahaman terhadap kebutuhan, kondisi dan karakteristik peserta didik',
-    'Guru mengakui dan menghargai usaha yang ditunjukkan peserta didik'
-  ],
-  'Ekspektasi pada Peserta Didik': [
-    'Guru mengkomunikasikan harapannya yang tinggi terhadap masa depan seluruh peserta didiknya',
-    'Guru mengkomunikasikan harapan positif terhadap semua peserta didik secara setara dan tanpa diskriminasi',
-    'Guru memberikan tantangan yang bermakna disertai motivasi untuk mencapainya'
-  ],
-  'Aktivitas Interaktif': [
-    'Guru memfasilitasi kegiatan pembelajaran yang memberi peran pada semua peserta didik',
-    'Guru mengajukan pertanyaan yang menstimulasi proses diskusi dan berpikir kritis',
-    'Guru memfasilitasi terjadinya diskusi kelompok yang interaktif, kritis dan inklusif'
-  ],
-  'Instruksi yang Adaptif': [
-    'Guru melakukan strategi pembelajaran yang responsif terhadap peserta didik',
-    'Guru melakukan penyesuaian pembelajaran mengacu kondisi, kebutuhan dan karakteristik peserta didik',
-    'Guru merefleksikan praktik pembelajaran yang melibatkan peserta didik'
-  ],
-  'Instruksi Pembelajaran': [
-    'Guru memberikan penjelasan yang mudah sesuai pemahaman awal peserta didik',
-    'Guru memberikan contoh yang kontekstual dan relevan dengan keseharian peserta didik',
-    'Guru menyampaikan penjelasan secara terstruktur dan logis'
-  ]
-};
-
-const PMM_RATINGS = [
-  'Belum Dilakukan',
-  'Dilakukan tapi Belum Efektif',
-  'Dilakukan dan Efektif'
-];
-
-const PMM_INDICATORS = Object.keys(PMM_FOKUS_MAP);
-
-const SUPERVISION_INDICATORS = [
-  { key: 'perencanaan', label: 'Perencanaan / Modul Ajar' },
-  { key: 'pengelolaan', label: 'Pengelolaan Kelas' },
-  { key: 'media', label: 'Penggunaan Media / IT' },
-  { key: 'interaksi', label: 'Interaksi & Keaktifan Siswa' },
-  { key: 'asesmen', label: 'Asesmen Pembelajaran' }
-];
-
-const INITIAL_SUPERVISIONS = [
-  {
-    id: 1,
-    guru: 'Drs. Budi Santoso',
-    nip: '19700512 199501 1 002',
-    mapel: 'Matematika',
-    kelas: 'VIII A',
-    tanggal: '2026-09-12',
-    indikatorPMM: 'Instruksi yang Adaptif',
-    fokusPerilaku: [
-      { label: 'Guru melakukan strategi pembelajaran yang responsif terhadap peserta didik', nilai: 'Dilakukan dan Efektif' },
-      { label: 'Guru melakukan penyesuaian pembelajaran mengacu kondisi, kebutuhan dan karakteristik peserta didik', nilai: 'Dilakukan dan Efektif' }
-    ],
-    skor: 95,
-    status: 'Selesai',
-    catatan: 'Pengelolaan kelas sangat baik dan interaktif.',
-    rekomendasi: 'Pertahankan penggunaan media digital.',
-    indikator: { perencanaan: 4, pengelolaan: 4, media: 4, interaksi: 3, asesmen: 4 }
-  },
-  {
-    id: 2,
-    guru: 'Siti Aminah, S.Pd.',
-    nip: '19820819 200902 2 005',
-    mapel: 'Bahasa Indonesia',
-    kelas: 'IX B',
-    tanggal: '2026-09-18',
-    indikatorPMM: 'Umpan Balik Konstruktif',
-    fokusPerilaku: [
-      { label: 'Guru memberikan umpan balik spesifik & berorientasi tujuan', nilai: 'Dilakukan tapi Belum Efektif' }
-    ],
-    skor: 85,
-    status: 'Selesai',
-    catatan: 'Tujuan pembelajaran tercapai dengan jelas.',
-    rekomendasi: 'Tingkatkan variasi asesmen formatif.',
-    indikator: { perencanaan: 4, pengelolaan: 3, media: 3, interaksi: 4, asesmen: 3 }
-  },
-  {
-    id: 3,
-    guru: 'Agus Prasetyo, S.Pd.',
-    nip: '19881103 201503 1 001',
-    mapel: 'IPA',
-    kelas: 'VII C',
-    tanggal: '2026-10-05',
-    indikatorPMM: 'Aktivitas Interaktif',
-    fokusPerilaku: [],
-    skor: 0,
-    status: 'Dalam proses',
-    catatan: 'Menunggu jadwal observasi praktik lab.',
-    rekomendasi: '-',
-    indikator: { perencanaan: 0, pengelolaan: 0, media: 0, interaksi: 0, asesmen: 0 }
-  }
-];
-
-const STATUS_BADGE = {
-  'Selesai': 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  'Dalam proses': 'bg-sky-100 text-sky-700 border-sky-200',
-  'Perlu tindak lanjut': 'bg-amber-100 text-amber-800 border-amber-200'
-};
-
-export default function App() {
-  const [supervisions, setSupervisions] = useState(INITIAL_SUPERVISIONS);
-  const [teachers, setTeachers] = useState(INITIAL_TEACHERS);
-  const [importMsg, setImportMsg] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('Semua');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [printSingle, setPrintSingle] = useState(null);
-
-  // Pengaturan Manual Kop Surat, Supervisor, dan Kepala Sekolah
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [reportSettings, setReportSettings] = useState({
-    kopImage: '',
-    supervisorName: '',
-    supervisorNip: '',
-    principalName: '',
-    principalNip: ''
-  });
-
-  const handleUploadKop = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      if (typeof evt.target?.result === 'string') {
-        setReportSettings((prev) => ({ ...prev, kopImage: evt.target.result }));
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  // State Form Supervisi
-  const [form, setForm] = useState({
-    guru: '',
-    nip: '',
-    mapel: '',
-    kelas: '',
-    tanggal: '2026-10-15',
-    indikatorPMM: PMM_INDICATORS[0],
-    fokusPerilaku: [],
-    status: 'Dalam proses',
-    catatan: '',
-    rekomendasi: '',
-    indikator: { perencanaan: 3, pengelolaan: 3, media: 3, interaksi: 3, asesmen: 3 }
-  });
-
-  // Hitung skor otomatis dari indikator skala 1-4
-  const calcScore = (ind) => {
-    const vals = Object.values(ind || {}).map(Number);
-    if (vals.length === 0) return 0;
-    const total = vals.reduce((a, b) => a + b, 0);
-    return Math.round((total / (vals.length * 4)) * 100);
-  };
-
-  // Buka modal tambah baru
-  const openAdd = () => {
-    setEditingItem(null);
-    setForm({
-      guru: '',
-      nip: '',
-      mapel: '',
-      kelas: '',
-      tanggal: '2026-10-15',
-      indikatorPMM: PMM_INDICATORS[0],
-      fokusPerilaku: [],
-      status: 'Dalam proses',
-      catatan: '',
-      rekomendasi: '',
-      indikator: { perencanaan: 3, pengelolaan: 3, media: 3, interaksi: 3, asesmen: 3 }
-    });
-    setIsModalOpen(true);
-  };
-
-  // Buka modal edit
-  const openEdit = (item) => {
-    setEditingItem(item);
-    setForm({
-      ...item,
-      nip: item.nip || '',
-      kelas: item.kelas || '',
-      indikatorPMM: item.indikatorPMM || PMM_INDICATORS[0],
-      fokusPerilaku: item.fokusPerilaku || [],
-      indikator: item.indikator || { perencanaan: 3, pengelolaan: 3, media: 3, interaksi: 3, asesmen: 3 }
-    });
-    setIsModalOpen(true);
-  };
-
-  // Centang / hapus centang fokus perilaku PMM
-  const toggleFokus = (label) => {
-    setForm((prev) => {
-      const exists = prev.fokusPerilaku.some((f) => f.label === label);
-      return {
-        ...prev,
-        fokusPerilaku: exists
-          ? prev.fokusPerilaku.filter((f) => f.label !== label)
-          : [...prev.fokusPerilaku, { label, nilai: 'Dilakukan dan Efektif' }]
-      };
-    });
-  };
-
-  // Ubah penilaian fokus perilaku PMM
-  const updateFokusNilai = (label, nilai) => {
-    setForm((prev) => ({
-      ...prev,
-      fokusPerilaku: prev.fokusPerilaku.map((f) => (f.label === label ? { ...f, nilai } : f))
-    }));
-  };
-
-  // Simpan data supervisi (tambah / edit)
-  const handleSave = (e) => {
-    e.preventDefault();
-    if (!form.guru.trim()) return;
-    const skorOtomatis = calcScore(form.indikator);
-    if (editingItem) {
-      setSupervisions((prev) =>
-        prev.map((s) =>
-          s.id === editingItem.id ? { ...form, id: s.id, skor: skorOtomatis } : s
-        )
-      );
-    } else {
-      setSupervisions((prev) => [
-        ...prev,
-        { ...form, id: Date.now(), skor: skorOtomatis }
-      ]);
-    }
-    setIsModalOpen(false);
-  };
-
-  // Konfirmasi hapus data supervisi
-  const confirmDelete = () => {
-    if (deleteTarget) {
-      setSupervisions((prev) => prev.filter((s) => s.id !== deleteTarget.id));
-      setDeleteTarget(null);
-    }
-  };
-
-  // Bangun HTML resmi laporan individual per guru
-  const buildSingleReportHtml = (item) => {
-    const fokusRows =
-      item.fokusPerilaku && item.fokusPerilaku.length > 0
-        ? item.fokusPerilaku
-            .map(
-              (fp, i) => `
-              <tr>
-                <td style="border:1px solid #475569;padding:8px;text-align:center;">${i + 1}</td>
-                <td style="border:1px solid #475569;padding:8px;">${fp.label}</td>
-                <td style="border:1px solid #475569;padding:8px;font-weight:600;">${fp.nilai}</td>
-              </tr>`
-            )
-            .join('')
-        : `<tr><td colspan="3" style="border:1px solid #475569;padding:8px;text-align:center;font-style:italic;">Belum ada fokus perilaku yang dipilih.</td></tr>`;
-
-    const obsRows = SUPERVISION_INDICATORS.map(
-      (ind, idx) => `
-        <tr>
-          <td style="border:1px solid #475569;padding:8px;text-align:center;">${idx + 1}</td>
-          <td style="border:1px solid #475569;padding:8px;">${ind.label}</td>
-          <td style="border:1px solid #475569;padding:8px;text-align:center;font-weight:600;">${item.indikator?.[ind.key] ?? 0}</td>
-        </tr>`
-    ).join('');
-
-    return `<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8" />
-<title>Laporan Supervisi - ${item.guru}</title>
-<style>
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
-  .kop { text-align: center; border-bottom: 4px double #0f172a; padding-bottom: 12px; margin-bottom: 18px; }
-  .kop h2 { margin: 0; font-size: 15px; text-transform: uppercase; }
-  .kop h3 { margin: 2px 0; font-size: 19px; text-transform: uppercase; }
-  .kop p { margin: 2px 0 0; font-size: 11px; color: #334155; }
-  .kop img { max-width: 100%; max-height: 150px; object-fit: contain; display: block; margin: 0 auto; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; border: 1px solid #475569; padding: 12px; border-radius: 6px; margin-bottom: 16px; }
-  h4 { margin: 14px 0 6px; font-size: 13px; color: #1e3a8a; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  th { background: #f1f5f9; border: 1px solid #475569; padding: 8px; text-align: left; }
-  .box { border: 1px solid #475569; padding: 12px; border-radius: 6px; margin-bottom: 24px; }
-  .ttd { display: flex; justify-content: space-between; margin-top: 32px; padding: 0 24px; text-align: center; }
-  .space { height: 64px; }
-  @media print { body { margin: 14px; } }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervisi Akademik & Kinerja PMM - SMP Negeri 3 Wates</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @media print {
+      body { background: #fff !important; }
+      .print\:hidden { display: none !important; }
+      .print\:block { display: block !important; }
+      .print\:flex { display: flex !important; }
+    }
+  </style>
 </head>
-<body>
-  <div class="kop" style="${reportSettings.kopImage ? 'border-bottom:none;padding-bottom:6px;' : ''}">
-    ${
-      reportSettings.kopImage
-        ? `<img src="${reportSettings.kopImage}" alt="Kop Surat" />`
-        : `<h2>Pemerintah Kabupaten Kulon Progo</h2>
-           <h3>SMP Negeri 3 Wates</h3>
-           <p>Laporan Individual Hasil Supervisi Akademik &amp; Pengelolaan Kinerja PMM • Tahun Ajaran 2026/2027</p>`
-    }
-  </div>
-  <div class="grid">
-    <div><strong>Nama Guru:</strong> ${item.guru}</div>
-    <div><strong>NIP:</strong> ${item.nip || '-'}</div>
-    <div><strong>Mata Pelajaran:</strong> ${item.mapel}</div>
-    <div><strong>Kelas:</strong> ${item.kelas || '-'}</div>
-    <div><strong>Tanggal Observasi:</strong> ${item.tanggal}</div>
-    <div><strong>Status:</strong> ${item.status}</div>
-  </div>
-  <h4>A. Indikator Pengelolaan Kinerja PMM</h4>
-  <p style="margin:0 0 8px;"><strong>Indikator Utama:</strong> ${item.indikatorPMM || '-'}</p>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:44px;text-align:center;">No</th>
-        <th>Fokus Perilaku</th>
-        <th style="width:190px;">Penilaian</th>
-      </tr>
-    </thead>
-    <tbody>${fokusRows}</tbody>
-  </table>
-  <h4>B. Penilaian Indikator Observasi (Skala 1–4)</h4>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:44px;text-align:center;">No</th>
-        <th>Aspek Observasi</th>
-        <th style="width:110px;text-align:center;">Skor (1–4)</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${obsRows}
-      <tr style="background:#f1f5f9;font-weight:bold;">
-        <td colspan="2" style="border:1px solid #475569;padding:8px;text-align:right;">Skor Akhir (Konversi 100)</td>
-        <td style="border:1px solid #475569;padding:8px;text-align:center;">${item.skor}</td>
-      </tr>
-    </tbody>
-  </table>
-  <div class="box">
-    <div style="margin-bottom:6px;"><strong>Catatan Supervisor:</strong> ${item.catatan || '-'}</div>
-    <div><strong>Rekomendasi Perbaikan:</strong> ${item.rekomendasi || '-'}</div>
-  </div>
-  <div class="ttd">
-    <div>
-      <p>Supervisor,</p>
-      <div class="space"></div>
-      <p style="text-decoration:underline;font-weight:bold;">${reportSettings.supervisorName || '(..........................................)'}</p>
-      <p>NIP. ${reportSettings.supervisorNip || '....................................'}</p>
-    </div>
-    <div>
-      <p>Wates, 25 Desember 2026</p>
-      <p>Kepala SMP Negeri 3 Wates,</p>
-      <div class="space"></div>
-      <p style="text-decoration:underline;font-weight:bold;">${reportSettings.principalName || '(..........................................)'}</p>
-      <p>NIP. ${reportSettings.principalNip || '....................................'}</p>
-    </div>
-  </div>
-</body>
-</html>`;
-  };
+<body class="bg-slate-50 text-slate-800 font-sans">
+  <div id="root"></div>
 
-  // Cetak / Unduh Laporan Individual per Guru (mendukung print & download file langsung)
-  const handlePrintSingle = (item) => {
-    const html = buildSingleReportHtml(item);
-    const safeName = item.guru.replace(/[^a-zA-Z0-9_-]/g, '_');
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
 
-    // 1. Unduh dokumen siap cetak (.html) langsung agar selalu bisa terunduh di semua browser/iframe
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Laporan_Supervisi_${safeName}_2026_2027.html`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // =========================================================================
+    // KONFIGURASI SUPABASE (Ganti dengan URL & ANON KEY proyek Supabase Anda)
+    // =========================================================================
+    const SUPABASE_URL = ''; // Contoh: 'https://xxxx.supabase.co'
+    const SUPABASE_ANON_KEY = ''; // Contoh: 'eyJhbGciOiJIUzI1NiIsInR5cCI6...'
+    const supabaseClient =
+      SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
 
-    // 2. Buka dialog cetak PDF jika diizinkan oleh browser
-    const printWin = window.open('', '_blank', 'width=860,height=700');
-    if (printWin) {
-      printWin.document.open();
-      printWin.document.write(html);
-      printWin.document.close();
-      printWin.focus();
-      setTimeout(() => {
-        printWin.print();
-      }, 250);
-    } else {
-      setPrintSingle(item);
-      setTimeout(() => {
-        window.print();
-        setPrintSingle(null);
-      }, 150);
-    }
-  };
+    // --- MASTER DATA GURU (DEFAULT DEMO) ---
+    const INITIAL_TEACHERS = [
+      { id: 1, guru: 'Drs. Budi Santoso', nip: '19700512 199501 1 002', mapel: 'Matematika' },
+      { id: 2, guru: 'Siti Aminah, S.Pd.', nip: '19820819 200902 2 005', mapel: 'Bahasa Indonesia' },
+      { id: 3, guru: 'Agus Prasetyo, S.Pd.', nip: '19881103 201503 1 001', mapel: 'IPA' },
+      { id: 4, guru: 'Rina Wijaya, S.Pd.', nip: '19850421 201001 2 008', mapel: 'Bahasa Inggris' },
+      { id: 5, guru: 'Hendra Gunawan, S.Pd.', nip: '19790910 200604 1 003', mapel: 'IPS' }
+    ];
 
-  // Handler Impor File CSV/Excel (Format: Nama Guru, NIP, Mata Pelajaran)
-  const handleImportTeachers = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const text = evt.target?.result;
-      if (typeof text !== 'string') return;
-      const lines = text.split(/\r?\n/).filter((l) => l.trim());
-      if (lines.length === 0) return;
+    const PMM_FOKUS_MAP = {
+      'Penerapan Disiplin Positif': [
+        'Guru melakukan refleksi dinamika kelas untuk menerapkan kesepakatan kelas',
+        'Guru melakukan penguatan positif terhadap perilaku yang sesuai atau mendukung kesepakatan kelas',
+        'Guru memfasilitasi peserta didik menyadari konsekuensi dan memperbaiki perilaku melanggarnya'
+      ],
+      'Keteraturan Suasana Kelas': [
+        'Guru melakukan komunikasi positif untuk membangun suasana kelas yang kondusif',
+        'Guru melakukan strategi pengelompokan untuk mengaktifkan keterlibatan peserta didik',
+        'Guru membuat dan mengingatkan aturan/kesepakatan kelas'
+      ],
+      'Umpan Balik Konstruktif': [
+        'Guru memberikan umpan balik spesifik & berorientasi tujuan',
+        'Guru memberikan umpan balik yang fokus pada proses atau usaha peserta didik',
+        'Guru menunjukkan kesediaan mendiskusikan umpan balik dengan peserta didik'
+      ],
+      'Perhatian dan Kepedulian': [
+        'Guru menunjukkan empati untuk mendapatkan pemahaman utuh tentang peserta didik',
+        'Guru menunjukkan pemahaman terhadap kebutuhan, kondisi dan karakteristik peserta didik',
+        'Guru mengakui dan menghargai usaha yang ditunjukkan peserta didik'
+      ],
+      'Ekspektasi pada Peserta Didik': [
+        'Guru mengkomunikasikan harapannya yang tinggi terhadap masa depan seluruh peserta didiknya',
+        'Guru mengkomunikasikan harapan positif terhadap semua peserta didik secara setara dan tanpa diskriminasi',
+        'Guru memberikan tantangan yang bermakna disertai motivasi untuk mencapainya'
+      ],
+      'Aktivitas Interaktif': [
+        'Guru memfasilitasi kegiatan pembelajaran yang memberi peran pada semua peserta didik',
+        'Guru mengajukan pertanyaan yang menstimulasi proses diskusi dan berpikir kritis',
+        'Guru memfasilitasi terjadinya diskusi kelompok yang interaktif, kritis dan inklusif'
+      ],
+      'Instruksi yang Adaptif': [
+        'Guru melakukan strategi pembelajaran yang responsif terhadap peserta didik',
+        'Guru melakukan penyesuaian pembelajaran mengacu kondisi, kebutuhan dan karakteristik peserta didik',
+        'Guru merefleksikan praktik pembelajaran yang melibatkan peserta didik'
+      ],
+      'Instruksi Pembelajaran': [
+        'Guru memberikan penjelasan yang mudah sesuai pemahaman awal peserta didik',
+        'Guru memberikan contoh yang kontekstual dan relevan dengan keseharian peserta didik',
+        'Guru menyampaikan penjelasan secara terstruktur dan logis'
+      ]
+    };
 
-      const parsed = [];
-      lines.forEach((line, idx) => {
-        // Lewati baris header jika mengandung kata "nama" atau "guru"
-        if (idx === 0 && /nama|guru/i.test(line)) return;
-        const delimiter = line.includes(';') ? ';' : ',';
-        const cols = line.split(delimiter).map((c) => c.replace(/^"|"$/g, '').trim());
-        if (cols[0]) {
-          parsed.push({
-            id: Date.now() + idx,
-            guru: cols[0],
-            nip: cols[1] || '',
-            mapel: cols[2] || ''
-          });
-        }
+    const PMM_RATINGS = [
+      'Belum Dilakukan',
+      'Dilakukan tapi Belum Efektif',
+      'Dilakukan dan Efektif'
+    ];
+
+    const PMM_INDICATORS = Object.keys(PMM_FOKUS_MAP);
+
+    const SUPERVISION_INDICATORS = [
+      { key: 'perencanaan', label: 'Perencanaan / Modul Ajar' },
+      { key: 'pengelolaan', label: 'Pengelolaan Kelas' },
+      { key: 'media', label: 'Penggunaan Media / IT' },
+      { key: 'interaksi', label: 'Interaksi & Keaktifan Siswa' },
+      { key: 'asesmen', label: 'Asesmen Pembelajaran' }
+    ];
+
+    const INITIAL_SUPERVISIONS = [
+      {
+        id: 1,
+        guru: 'Drs. Budi Santoso',
+        nip: '19700512 199501 1 002',
+        mapel: 'Matematika',
+        kelas: 'VIII A',
+        tanggal: '2026-09-12',
+        indikatorPMM: 'Instruksi yang Adaptif',
+        fokusPerilaku: [
+          { label: 'Guru melakukan strategi pembelajaran yang responsif terhadap peserta didik', nilai: 'Dilakukan dan Efektif' },
+          { label: 'Guru melakukan penyesuaian pembelajaran mengacu kondisi, kebutuhan dan karakteristik peserta didik', nilai: 'Dilakukan dan Efektif' }
+        ],
+        skor: 95,
+        status: 'Selesai',
+        catatan: 'Pengelolaan kelas sangat baik dan interaktif.',
+        rekomendasi: 'Pertahankan penggunaan media digital.',
+        indikator: { perencanaan: 4, pengelolaan: 4, media: 4, interaksi: 3, asesmen: 4 }
+      },
+      {
+        id: 2,
+        guru: 'Siti Aminah, S.Pd.',
+        nip: '19820819 200902 2 005',
+        mapel: 'Bahasa Indonesia',
+        kelas: 'IX B',
+        tanggal: '2026-09-18',
+        indikatorPMM: 'Umpan Balik Konstruktif',
+        fokusPerilaku: [
+          { label: 'Guru memberikan umpan balik spesifik & berorientasi tujuan', nilai: 'Dilakukan tapi Belum Efektif' }
+        ],
+        skor: 85,
+        status: 'Selesai',
+        catatan: 'Tujuan pembelajaran tercapai dengan jelas.',
+        rekomendasi: 'Tingkatkan variasi asesmen formatif.',
+        indikator: { perencanaan: 4, pengelolaan: 3, media: 3, interaksi: 4, asesmen: 3 }
+      }
+    ];
+
+    const STATUS_BADGE = {
+      'Selesai': 'bg-emerald-100 text-emerald-700 border-emerald-200',
+      'Dalam proses': 'bg-sky-100 text-sky-700 border-sky-200',
+      'Perlu tindak lanjut': 'bg-amber-100 text-amber-800 border-amber-200'
+    };
+
+    function App() {
+      const [supervisions, setSupervisions] = useState(INITIAL_SUPERVISIONS);
+      const [teachers, setTeachers] = useState(INITIAL_TEACHERS);
+      const [notice, setNotice] = useState('');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [statusFilter, setStatusFilter] = useState('Semua');
+      const [isModalOpen, setIsModalOpen] = useState(false);
+      const [editingItem, setEditingItem] = useState(null);
+      const [deleteTarget, setDeleteTarget] = useState(null);
+      const [printSingle, setPrintSingle] = useState(null);
+      const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+      const [reportSettings, setReportSettings] = useState({
+        kopImage: '',
+        supervisorName: '',
+        supervisorNip: '',
+        principalName: '',
+        principalNip: ''
       });
 
-      if (parsed.length > 0) {
-        setTeachers((prev) => {
-          const existingNames = new Set(prev.map((t) => t.guru.toLowerCase()));
-          const uniqueNew = parsed.filter((p) => !existingNames.has(p.guru.toLowerCase()));
-          return [...prev, ...uniqueNew];
-        });
-        setImportMsg(`Berhasil memuat ${parsed.length} data guru dari file.`);
-        setTimeout(() => setImportMsg(''), 4000);
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
+      const [form, setForm] = useState({
+        guru: '',
+        nip: '',
+        mapel: '',
+        kelas: '',
+        tanggal: '2026-10-15',
+        indikatorPMM: PMM_INDICATORS[0],
+        fokusPerilaku: [],
+        status: 'Dalam proses',
+        catatan: '',
+        rekomendasi: '',
+        indikator: { perencanaan: 3, pengelolaan: 3, media: 3, interaksi: 3, asesmen: 3 }
+      });
 
-  // Pilih guru dari dropdown -> isi otomatis NIP & Mapel
-  const handleSelectTeacher = (guruName) => {
-    const found = teachers.find((t) => t.guru === guruName);
-    if (found) {
-      setForm((prev) => ({
-        ...prev,
-        guru: found.guru,
-        nip: found.nip,
-        mapel: found.mapel
-      }));
-    } else {
-      setForm((prev) => ({ ...prev, guru: guruName, nip: '', mapel: '' }));
-    }
-  };
-
-  // Filter data
-  const filtered = useMemo(() => {
-    return supervisions.filter((s) => {
-      const q = searchQuery.toLowerCase();
-      const matchText =
-        s.guru.toLowerCase().includes(q) ||
-        s.mapel.toLowerCase().includes(q) ||
-        (s.indikatorPMM || '').toLowerCase().includes(q);
-      const matchStatus = statusFilter === 'Semua' || s.status === statusFilter;
-      return matchText && matchStatus;
-    });
-  }, [supervisions, searchQuery, statusFilter]);
-
-  // Statistik
-  const stats = useMemo(() => {
-    const total = supervisions.length;
-    const selesai = supervisions.filter((s) => s.status === 'Selesai').length;
-    const proses = supervisions.filter((s) => s.status === 'Dalam proses').length;
-    const tindak = supervisions.filter((s) => s.status === 'Perlu tindak lanjut').length;
-    const scored = supervisions.filter((s) => s.skor > 0);
-    const avg = scored.length
-      ? Math.round(scored.reduce((a, b) => a + b.skor, 0) / scored.length)
-      : 0;
-    return { total, selesai, proses, tindak, avg };
-  }, [supervisions]);
-
-  // Ekspor CSV (Excel Compatible)
-  const handleExportCSV = () => {
-    const headers = [
-      'No',
-      'Nama Guru',
-      'NIP',
-      'Mata Pelajaran',
-      'Kelas',
-      'Tanggal',
-      'Indikator PMM',
-      'Fokus Perilaku & Nilai',
-      'Skor Akhir',
-      'Status',
-      'Catatan Supervisor',
-      'Rekomendasi'
-    ];
-    const rows = filtered.map((s, i) => [
-      i + 1,
-      `"${s.guru}"`,
-      `"${s.nip || '-'}"`,
-      `"${s.mapel}"`,
-      `"${s.kelas || '-'}"`,
-      s.tanggal,
-      `"${s.indikatorPMM || '-'}"`,
-      `"${(s.fokusPerilaku || []).map((f) => `${f.label} [${f.nilai}]`).join('; ')}"`,
-      s.skor,
-      s.status,
-      `"${s.catatan || '-'}"`,
-      `"${s.rekomendasi || '-'}"`
-    ]);
-    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = encodeURI(csv);
-    link.download = 'Rekap_Supervisi_Akademik_SMPN3Wates_2026_2027.csv';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans">
-      {/* Header Utama */}
-      <header className="bg-[#0f172a] text-white shadow-md print:hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-6 h-6 text-sky-300" />
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-wide">
-                Supervisi Akademik & Kinerja PMM
-              </h1>
-              <p className="text-[11px] text-sky-200">
-                SMP Negeri 3 Wates • Tahun Ajaran 2026/2027
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setIsSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-xs font-semibold text-white"
-            >
-              <Settings className="w-4 h-4" />
-              Kop & TTD Laporan
-            </button>
-            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white cursor-pointer">
-              <Upload className="w-4 h-4" />
-              Impor Guru (Excel/CSV)
-              <input
-                type="file"
-                accept=".csv,.txt"
-                onChange={handleImportTeachers}
-                className="hidden"
-              />
-            </label>
-            <button
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white border border-slate-700"
-            >
-              <Printer className="w-4 h-4" />
-              Cetak PDF
-            </button>
-            <button
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold text-white"
-            >
-              <Download className="w-4 h-4" />
-              Ekspor Excel
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Kop Surat Khusus Cetak */}
-      <div className={`hidden print:block mb-4 text-center ${reportSettings.kopImage ? 'p-2' : 'p-6 border-b-4 border-double border-black'}`}>
-        {reportSettings.kopImage ? (
-          <img src={reportSettings.kopImage} alt="Kop Surat" className="max-h-36 mx-auto object-contain" />
-        ) : (
-          <>
-            <h2 className="text-lg font-bold uppercase">Pemerintah Kabupaten Kulon Progo</h2>
-            <h3 className="text-xl font-extrabold uppercase">SMP Negeri 3 Wates</h3>
-            <p className="text-xs">
-              {printSingle
-                ? 'Laporan Individual Hasil Supervisi Akademik & Pengelolaan Kinerja PMM • TA 2026/2027'
-                : 'Laporan Rekapitulasi Supervisi Akademik & Pengelolaan Kinerja PMM • Tahun Ajaran 2026/2027'}
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* Konten Utama */}
-      <main className={`max-w-7xl mx-auto p-4 sm:p-6 space-y-6 ${printSingle ? 'print:hidden' : ''}`}>
-        {importMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium print:hidden">
-            {importMsg}
-          </div>
-        )}
-        {/* Kartu Statistik */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-          {[
-            { label: 'Total Guru', val: stats.total, color: 'text-slate-800', bg: 'bg-slate-100', icon: Eye },
-            { label: 'Selesai', val: stats.selesai, color: 'text-emerald-700', bg: 'bg-emerald-50', icon: CheckCircle2 },
-            { label: 'Dalam Proses', val: stats.proses, color: 'text-sky-700', bg: 'bg-sky-50', icon: Clock },
-            { label: 'Tindak Lanjut', val: stats.tindak, color: 'text-amber-700', bg: 'bg-amber-50', icon: AlertTriangle },
-            { label: 'Rata-rata Skor', val: stats.avg, color: 'text-[#1e3a8a]', bg: 'bg-blue-50', icon: Award }
-          ].map((c, idx) => {
-            const Icon = c.icon;
-            return (
-              <div
-                key={idx}
-                className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between"
-              >
-                <div>
-                  <p className="text-[11px] font-medium text-slate-500">{c.label}</p>
-                  <p className={`text-2xl font-bold mt-0.5 ${c.color}`}>{c.val}</p>
-                </div>
-                <div className={`w-10 h-10 rounded-xl ${c.bg} flex items-center justify-center shrink-0`}>
-                  <Icon className={`w-5 h-5 ${c.color}`} />
-                </div>
-              </div>
+      // Muat data dari Supabase jika URL & Key sudah diisi
+      useEffect(() => {
+        if (!supabaseClient) return;
+        (async () => {
+          const { data: tData } = await supabaseClient.from('teachers').select('*').order('guru');
+          if (tData && tData.length) setTeachers(tData);
+          const { data: sData } = await supabaseClient.from('supervisions').select('*').order('tanggal', { ascending: false });
+          if (sData && sData.length) {
+            setSupervisions(
+              sData.map((r) => ({
+                id: r.id,
+                guru: r.guru,
+                nip: r.nip || '',
+                mapel: r.mapel,
+                kelas: r.kelas || '',
+                tanggal: r.tanggal,
+                indikatorPMM: r.indikator_pmm,
+                fokusPerilaku: r.fokus_perilaku || [],
+                indikator: r.indikator_observasi || { perencanaan: 0, pengelolaan: 0, media: 0, interaksi: 0, asesmen: 0 },
+                skor: r.skor || 0,
+                status: r.status,
+                catatan: r.catatan_supervisor || '',
+                rekomendasi: r.rekomendasi || ''
+              }))
             );
-          })}
-        </div>
+          }
+          const { data: cfg } = await supabaseClient.from('report_settings').select('*').eq('id', 1).single();
+          if (cfg) {
+            setReportSettings({
+              kopImage: cfg.kop_image || '',
+              supervisorName: cfg.supervisor_name || '',
+              supervisorNip: cfg.supervisor_nip || '',
+              principalName: cfg.principal_name || '',
+              principalNip: cfg.principal_nip || ''
+            });
+          }
+        })();
+      }, []);
 
-        {/* Tabel Supervisi Akademik */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#0f172a]">Rekapitulasi & Jadwal Supervisi Akademik</h2>
-              <p className="text-xs text-slate-500">
-                Mendukung pemilihan 1, 2, atau 3 fokus perilaku PMM beserta penilaiannya.
-              </p>
+      const showNotice = (msg) => {
+        setNotice(msg);
+        setTimeout(() => setNotice(''), 4000);
+      };
+
+      const calcScore = (ind) => {
+        const vals = Object.values(ind || {}).map(Number);
+        if (!vals.length) return 0;
+        return Math.round((vals.reduce((a, b) => a + b, 0) / (vals.length * 4)) * 100);
+      };
+
+      const openAdd = () => {
+        setEditingItem(null);
+        setForm({
+          guru: '', nip: '', mapel: '', kelas: '', tanggal: '2026-10-15',
+          indikatorPMM: PMM_INDICATORS[0], fokusPerilaku: [], status: 'Dalam proses',
+          catatan: '', rekomendasi: '',
+          indikator: { perencanaan: 3, pengelolaan: 3, media: 3, interaksi: 3, asesmen: 3 }
+        });
+        setIsModalOpen(true);
+      };
+
+      const openEdit = (item) => {
+        setEditingItem(item);
+        setForm({
+          ...item,
+          nip: item.nip || '',
+          kelas: item.kelas || '',
+          fokusPerilaku: item.fokusPerilaku || [],
+          indikator: item.indikator || { perencanaan: 3, pengelolaan: 3, media: 3, interaksi: 3, asesmen: 3 }
+        });
+        setIsModalOpen(true);
+      };
+
+      const toggleFokus = (label) => {
+        setForm((prev) => {
+          const exists = prev.fokusPerilaku.some((f) => f.label === label);
+          return {
+            ...prev,
+            fokusPerilaku: exists
+              ? prev.fokusPerilaku.filter((f) => f.label !== label)
+              : [...prev.fokusPerilaku, { label, nilai: 'Dilakukan dan Efektif' }]
+          };
+        });
+      };
+
+      const updateFokusNilai = (label, nilai) => {
+        setForm((prev) => ({
+          ...prev,
+          fokusPerilaku: prev.fokusPerilaku.map((f) => (f.label === label ? { ...f, nilai } : f))
+        }));
+      };
+
+      const handleSelectTeacher = (guruName) => {
+        const found = teachers.find((t) => t.guru === guruName);
+        if (found) {
+          setForm((prev) => ({ ...prev, guru: found.guru, nip: found.nip || '', mapel: found.mapel }));
+        } else {
+          setForm((prev) => ({ ...prev, guru: guruName, nip: '', mapel: '' }));
+        }
+      };
+
+      const handleSave = async (e) => {
+        e.preventDefault();
+        if (!form.guru.trim()) return;
+        const skor = calcScore(form.indikator);
+
+        if (supabaseClient) {
+          const payload = {
+            guru: form.guru,
+            nip: form.nip,
+            mapel: form.mapel,
+            kelas: form.kelas,
+            tanggal: form.tanggal,
+            indikator_pmm: form.indikatorPMM,
+            fokus_perilaku: form.fokusPerilaku,
+            indikator_observasi: form.indikator,
+            skor,
+            status: form.status,
+            catatan_supervisor: form.catatan,
+            rekomendasi: form.rekomendasi
+          };
+          if (editingItem) {
+            await supabaseClient.from('supervisions').update(payload).eq('id', editingItem.id);
+          } else {
+            const { data } = await supabaseClient.from('supervisions').insert(payload).select().single();
+            if (data) form.id = data.id;
+          }
+        }
+
+        if (editingItem) {
+          setSupervisions((prev) => prev.map((s) => (s.id === editingItem.id ? { ...form, id: s.id, skor } : s)));
+        } else {
+          setSupervisions((prev) => [...prev, { ...form, id: form.id || Date.now(), skor }]);
+        }
+        setIsModalOpen(false);
+        showNotice('Data supervisi berhasil disimpan.');
+      };
+
+      const confirmDelete = async () => {
+        if (!deleteTarget) return;
+        if (supabaseClient) {
+          await supabaseClient.from('supervisions').delete().eq('id', deleteTarget.id);
+        }
+        setSupervisions((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+        setDeleteTarget(null);
+      };
+
+      const handleImportTeachers = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+          const text = evt.target?.result;
+          if (typeof text !== 'string') return;
+          const lines = text.split(/\r?\n/).filter((l) => l.trim());
+          const parsed = [];
+          lines.forEach((line, idx) => {
+            if (idx === 0 && /nama|guru/i.test(line)) return;
+            const delimiter = line.includes(';') ? ';' : ',';
+            const cols = line.split(delimiter).map((c) => c.replace(/^"|"$/g, '').trim());
+            if (cols[0]) parsed.push({ guru: cols[0], nip: cols[1] || '', mapel: cols[2] || '' });
+          });
+          if (parsed.length > 0) {
+            if (supabaseClient) {
+              await supabaseClient.from('teachers').insert(parsed);
+            }
+            setTeachers((prev) => [
+              ...prev,
+              ...parsed.map((p, i) => ({ ...p, id: Date.now() + i }))
+            ]);
+            showNotice(`Berhasil memuat ${parsed.length} data guru.`);
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      const handleUploadKop = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          if (typeof evt.target?.result === 'string') {
+            setReportSettings((prev) => ({ ...prev, kopImage: evt.target.result }));
+          }
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      };
+
+      const saveSettings = async () => {
+        if (supabaseClient) {
+          await supabaseClient.from('report_settings').upsert({
+            id: 1,
+            kop_image: reportSettings.kopImage,
+            supervisor_name: reportSettings.supervisorName,
+            supervisor_nip: reportSettings.supervisorNip,
+            principal_name: reportSettings.principalName,
+            principal_nip: reportSettings.principalNip
+          });
+        }
+        setIsSettingsOpen(false);
+        showNotice('Pengaturan kop surat & tanda tangan disimpan.');
+      };
+
+      const buildSingleReportHtml = (item) => {
+        const fokusRows =
+          item.fokusPerilaku && item.fokusPerilaku.length > 0
+            ? item.fokusPerilaku.map((fp, i) => `<tr><td style="border:1px solid #475569;padding:8px;text-align:center;">${i + 1}</td><td style="border:1px solid #475569;padding:8px;">${fp.label}</td><td style="border:1px solid #475569;padding:8px;font-weight:600;">${fp.nilai}</td></tr>`).join('')
+            : `<tr><td colspan="3" style="border:1px solid #475569;padding:8px;text-align:center;font-style:italic;">Belum ada fokus perilaku yang dipilih.</td></tr>`;
+
+        const obsRows = SUPERVISION_INDICATORS.map((ind, idx) => `<tr><td style="border:1px solid #475569;padding:8px;text-align:center;">${idx + 1}</td><td style="border:1px solid #475569;padding:8px;">${ind.label}</td><td style="border:1px solid #475569;padding:8px;text-align:center;font-weight:600;">${item.indikator?.[ind.key] ?? 0}</td></tr>`).join('');
+
+        return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>Laporan Supervisi - ${item.guru}</title><style>body{font-family:Arial,sans-serif;color:#0f172a;margin:28px;font-size:12px}.kop{text-align:center;border-bottom:4px double #0f172a;padding-bottom:12px;margin-bottom:18px}.kop img{max-width:100%;max-height:140px;object-fit:contain;margin:0 auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;border:1px solid #475569;padding:12px;border-radius:6px;margin-bottom:16px}table{width:100%;border-collapse:collapse;margin-bottom:14px}th{background:#f1f5f9;border:1px solid #475569;padding:8px;text-align:left}.box{border:1px solid #475569;padding:12px;border-radius:6px;margin-bottom:24px}.ttd{display:flex;justify-content:space-between;margin-top:32px;padding:0 24px;text-align:center}.space{height:64px}</style></head><body><div class="kop" style="${reportSettings.kopImage ? 'border-bottom:none;' : ''}">${reportSettings.kopImage ? `<img src="${reportSettings.kopImage}" alt="Kop"/>` : `<h2>PEMERINTAH KABUPATEN KULON PROGO</h2><h3>SMP NEGERI 3 WATES</h3><p>Laporan Individual Hasil Supervisi Akademik & PMM • TA 2026/2027</p>`}</div><div class="grid"><div><strong>Nama Guru:</strong> ${item.guru}</div><div><strong>NIP:</strong> ${item.nip || '-'}</div><div><strong>Mata Pelajaran:</strong> ${item.mapel}</div><div><strong>Kelas:</strong> ${item.kelas || '-'}</div><div><strong>Tanggal:</strong> ${item.tanggal}</div><div><strong>Status:</strong> ${item.status}</div></div><h4>A. Indikator Pengelolaan Kinerja PMM</h4><p><strong>Indikator Utama:</strong> ${item.indikatorPMM}</p><table><thead><tr><th style="width:40px;text-align:center;">No</th><th>Fokus Perilaku</th><th style="width:190px;">Penilaian</th></tr></thead><tbody>${fokusRows}</tbody></table><h4>B. Penilaian Indikator Observasi (Skala 1–4)</h4><table><thead><tr><th style="width:40px;text-align:center;">No</th><th>Aspek Observasi</th><th style="width:110px;text-align:center;">Skor</th></tr></thead><tbody>${obsRows}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="2" style="border:1px solid #475569;padding:8px;text-align:right;">Skor Akhir</td><td style="border:1px solid #475569;padding:8px;text-align:center;">${item.skor}</td></tr></tbody></table><div class="box"><p><strong>Catatan Supervisor:</strong> ${item.catatan || '-'}</p><p><strong>Rekomendasi Perbaikan:</strong> ${item.rekomendasi || '-'}</p></div><div class="ttd"><div><p>Supervisor,</p><div class="space"></div><p><strong><u>${reportSettings.supervisorName || '(..........................................)'}</u></strong></p><p>NIP. ${reportSettings.supervisorNip || '....................................'}</p></div><div><p>Wates, 25 Desember 2026</p><p>Kepala SMP Negeri 3 Wates,</p><div class="space"></div><p><strong><u>${reportSettings.principalName || '(..........................................)'}</u></strong></p><p>NIP. ${reportSettings.principalNip || '....................................'}</p></div></div></body></html>`;
+      };
+
+      const handlePrintSingle = (item) => {
+        const html = buildSingleReportHtml(item);
+        const safeName = item.guru.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Laporan_Supervisi_${safeName}_2026_2027.html`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        const win = window.open('', '_blank', 'width=860,height=700');
+        if (win) {
+          win.document.open();
+          win.document.write(html);
+          win.document.close();
+          win.focus();
+          setTimeout(() => win.print(), 250);
+        }
+      };
+
+      const handleExportCSV = () => {
+        const headers = ['No', 'Nama Guru', 'NIP', 'Mata Pelajaran', 'Kelas', 'Tanggal', 'Indikator PMM', 'Fokus Perilaku', 'Skor', 'Status', 'Catatan Supervisor', 'Rekomendasi'];
+        const rows = filtered.map((s, i) => [
+          i + 1, `"${s.guru}"`, `"${s.nip || '-'}"`, `"${s.mapel}"`, `"${s.kelas || '-'}"`, s.tanggal,
+          `"${s.indikatorPMM}"`, `"${(s.fokusPerilaku || []).map((f) => `${f.label} [${f.nilai}]`).join('; ')}"`,
+          s.skor, s.status, `"${s.catatan || '-'}"`, `"${s.rekomendasi || '-'}"`
+        ]);
+        const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const a = document.createElement('a');
+        a.href = encodeURI(csv);
+        a.download = 'Rekap_Supervisi_SMPN3Wates_2026_2027.csv';
+        a.click();
+      };
+
+      const filtered = useMemo(() => {
+        return supervisions.filter((s) => {
+          const q = searchQuery.toLowerCase();
+          return (
+            (s.guru.toLowerCase().includes(q) || s.mapel.toLowerCase().includes(q) || (s.indikatorPMM || '').toLowerCase().includes(q)) &&
+            (statusFilter === 'Semua' || s.status === statusFilter)
+          );
+        });
+      }, [supervisions, searchQuery, statusFilter]);
+
+      const stats = useMemo(() => {
+        const scored = supervisions.filter((s) => s.skor > 0);
+        return {
+          total: supervisions.length,
+          selesai: supervisions.filter((s) => s.status === 'Selesai').length,
+          proses: supervisions.filter((s) => s.status === 'Dalam proses').length,
+          tindak: supervisions.filter((s) => s.status === 'Perlu tindak lanjut').length,
+          avg: scored.length ? Math.round(scored.reduce((a, b) => a + b.skor, 0) / scored.length) : 0
+        };
+      }, [supervisions]);
+
+      return (
+        <div className="min-h-screen bg-slate-50">
+          <header className="bg-[#0f172a] text-white shadow-md print:hidden">
+            <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-bold">Supervisi Akademik & Kinerja PMM</h1>
+                <p className="text-xs text-sky-200">
+                  SMP Negeri 3 Wates • TA 2026/2027 {supabaseClient ? '• Terhubung Supabase' : '• Mode Lokal (Siap Supabase)'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => setIsSettingsOpen(true)} className="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-xs font-semibold">Kop & TTD</button>
+                <label className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold cursor-pointer">
+                  Impor Guru (CSV)
+                  <input type="file" accept=".csv,.txt" onChange={handleImportTeachers} className="hidden" />
+                </label>
+                <button onClick={handleExportCSV} className="px-3 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold">Ekspor Excel</button>
+              </div>
             </div>
-            <button
-              onClick={openAdd}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1e3a8a] hover:bg-[#1e40af] text-white text-xs font-semibold shadow-sm print:hidden"
-            >
-              <Plus className="w-4 h-4" />
-              Catat Supervisi
-            </button>
-          </div>
+          </header>
 
-          {/* Filter & Pencarian */}
-          <div className="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row gap-2.5 print:hidden">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="text"
-                placeholder="Cari nama guru, mata pelajaran, atau indikator PMM..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
+          <main className="max-w-7xl mx-auto p-4 space-y-5">
+            {notice && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">{notice}</div>}
+
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              {[
+                { label: 'Total Guru', val: stats.total, c: 'text-slate-800' },
+                { label: 'Selesai', val: stats.selesai, c: 'text-emerald-700' },
+                { label: 'Dalam Proses', val: stats.proses, c: 'text-sky-700' },
+                { label: 'Tindak Lanjut', val: stats.tindak, c: 'text-amber-700' },
+                { label: 'Rata-rata Skor', val: stats.avg, c: 'text-[#1e3a8a]' }
+              ].map((k, i) => (
+                <div key={i} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                  <p className="text-[11px] text-slate-500">{k.label}</p>
+                  <p className={`text-2xl font-bold mt-1 ${k.c}`}>{k.val}</p>
+                </div>
+              ))}
             </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
-            >
-              <option value="Semua">Semua Status</option>
-              <option value="Selesai">Selesai</option>
-              <option value="Dalam proses">Dalam proses</option>
-              <option value="Perlu tindak lanjut">Perlu tindak lanjut</option>
-            </select>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-[#0f172a] text-white">
-                  <th className="p-3 font-semibold">No</th>
-                  <th className="p-3 font-semibold">Guru & Mapel</th>
-                  <th className="p-3 font-semibold">Tanggal</th>
-                  <th className="p-3 font-semibold">Indikator PMM & Fokus Perilaku</th>
-                  <th className="p-3 font-semibold text-center">Skor</th>
-                  <th className="p-3 font-semibold">Status</th>
-                  <th className="p-3 font-semibold">Catatan & Rekomendasi</th>
-                  <th className="p-3 font-semibold text-center print:hidden">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan="8" className="p-6 text-center text-slate-500">
-                      Belum ada data supervisi yang sesuai.
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((s, idx) => (
-                    <tr key={s.id} className="hover:bg-slate-50 align-top">
-                      <td className="p-3 font-medium">{idx + 1}</td>
-                      <td className="p-3 min-w-[170px]">
-                        <div className="font-semibold text-[#0f172a]">{s.guru}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {s.mapel} {s.kelas ? `• Kelas ${s.kelas}` : ''}
-                        </div>
-                        {s.nip && <div className="text-[10px] text-slate-400">NIP. {s.nip}</div>}
-                      </td>
-                      <td className="p-3 whitespace-nowrap">{s.tanggal}</td>
-                      <td className="p-3 min-w-[260px]">
-                        <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-[10px] mb-1.5">
-                          {s.indikatorPMM}
-                        </span>
-                        {s.fokusPerilaku && s.fokusPerilaku.length > 0 ? (
-                          <ul className="space-y-1 text-[11px] text-slate-700">
-                            {s.fokusPerilaku.map((fp, i) => (
-                              <li key={i} className="bg-slate-50 border border-slate-100 rounded-md p-1.5">
-                                <div>• {fp.label}</div>
-                                <span
-                                  className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                                    fp.nilai === 'Dilakukan dan Efektif'
-                                      ? 'bg-emerald-100 text-emerald-700'
-                                      : fp.nilai === 'Dilakukan tapi Belum Efektif'
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-rose-100 text-rose-700'
-                                  }`}
-                                >
-                                  {fp.nilai}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-[11px] text-slate-400 italic">Belum ada fokus perilaku dipilih.</p>
-                        )}
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-sky-50 border border-sky-200 font-bold text-[#1e3a8a]">
-                          {s.skor}
-                        </span>
-                      </td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${
-                            STATUS_BADGE[s.status] || 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {s.status}
-                        </span>
-                      </td>
-                      <td className="p-3 min-w-[190px] text-slate-600 space-y-1">
-                        <div>
-                          <span className="font-semibold text-slate-700">Catatan:</span> {s.catatan || '-'}
-                        </div>
-                        <div>
-                          <span className="font-semibold text-slate-700">Rekomendasi:</span> {s.rekomendasi || '-'}
-                        </div>
-                      </td>
-                      <td className="p-3 text-center whitespace-nowrap print:hidden">
-                        <button
-                          onClick={() => handlePrintSingle(s)}
-                          className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg mr-1"
-                          title="Cetak / Ekspor PDF Guru Ini"
-                        >
-                          <Printer className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => openEdit(s)}
-                          className="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg mr-1"
-                          title="Edit Supervisi"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteTarget(s)}
-                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
-                          title="Hapus Supervisi"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 className="text-sm font-bold text-[#0f172a]">Rekapitulasi Supervisi Akademik</h2>
+                <button onClick={openAdd} className="px-4 py-2 rounded-xl bg-[#1e3a8a] hover:bg-[#1e40af] text-white text-xs font-semibold">+ Catat Supervisi</button>
+              </div>
+              <div className="p-4 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  placeholder="Cari nama guru, mapel, atau indikator PMM..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
+                />
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg">
+                  <option value="Semua">Semua Status</option>
+                  <option value="Selesai">Selesai</option>
+                  <option value="Dalam proses">Dalam proses</option>
+                  <option value="Perlu tindak lanjut">Perlu tindak lanjut</option>
+                </select>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-[#0f172a] text-white">
+                      <th className="p-3">No</th>
+                      <th className="p-3">Guru & Mapel</th>
+                      <th className="p-3">Tanggal</th>
+                      <th className="p-3">Indikator PMM & Fokus Perilaku</th>
+                      <th className="p-3 text-center">Skor</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Catatan Supervisor</th>
+                      <th className="p-3 text-center">Aksi</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Ruang Tanda Tangan Khusus Cetak */}
-        <div className="hidden print:flex justify-between mt-12 px-8">
-          <div className="text-center text-xs">
-            <p>Supervisor,</p>
-            <div className="h-16" />
-            <p className="font-bold underline">{reportSettings.supervisorName || '(..........................................)'}</p>
-            <p>NIP. {reportSettings.supervisorNip || '....................................'}</p>
-          </div>
-          <div className="text-center text-xs">
-            <p>Wates, 25 Desember 2026</p>
-            <p className="font-semibold mt-1">Kepala SMP Negeri 3 Wates</p>
-            <div className="h-16" />
-            <p className="font-bold underline">{reportSettings.principalName || '(..........................................)'}</p>
-            <p>NIP. {reportSettings.principalNip || '....................................'}</p>
-          </div>
-        </div>
-      </main>
-
-      {/* LAPORAN INDIVIDUAL KHUSUS CETAK / EKSPOR PDF PER GURU */}
-      {printSingle && (
-        <div className="hidden print:block p-6 text-xs text-black space-y-4">
-          <div className="grid grid-cols-2 gap-2 border border-slate-400 p-3 rounded">
-            <div><span className="font-semibold">Nama Guru:</span> {printSingle.guru}</div>
-            <div><span className="font-semibold">NIP:</span> {printSingle.nip || '-'}</div>
-            <div><span className="font-semibold">Mata Pelajaran:</span> {printSingle.mapel}</div>
-            <div><span className="font-semibold">Kelas:</span> {printSingle.kelas || '-'}</div>
-            <div><span className="font-semibold">Tanggal Observasi:</span> {printSingle.tanggal}</div>
-            <div><span className="font-semibold">Status:</span> {printSingle.status}</div>
-          </div>
-
-          <div>
-            <h4 className="font-bold text-sm mb-1.5">A. Indikator Pengelolaan Kinerja PMM</h4>
-            <p className="mb-2"><span className="font-semibold">Indikator Utama:</span> {printSingle.indikatorPMM}</p>
-            <table className="w-full border-collapse border border-slate-400">
-              <thead>
-                <tr className="bg-slate-100">
-                  <th className="border border-slate-400 p-2 text-left w-10">No</th>
-                  <th className="border border-slate-400 p-2 text-left">Fokus Perilaku</th>
-                  <th className="border border-slate-400 p-2 text-left w-48">Penilaian</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(printSingle.fokusPerilaku || []).length === 0 ? (
-                  <tr>
-                    <td colSpan="3" className="border border-slate-400 p-2 text-center italic">Belum ada fokus perilaku yang dipilih.</td>
-                  </tr>
-                ) : (
-                  printSingle.fokusPerilaku.map((fp, i) => (
-                    <tr key={i}>
-                      <td className="border border-slate-400 p-2 text-center">{i + 1}</td>
-                      <td className="border border-slate-400 p-2">{fp.label}</td>
-                      <td className="border border-slate-400 p-2 font-semibold">{fp.nilai}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div>
-            <h4 className="font-bold text-sm mb-1.5">B. Penilaian Indikator Observasi (Skala 1–4)</h4>
-            <table className="w-full border-collapse border border-slate-400">
-              <thead>
-                <tr className="bg-slate-100">
-                  <th className="border border-slate-400 p-2 text-left w-10">No</th>
-                  <th className="border border-slate-400 p-2 text-left">Aspek Observasi</th>
-                  <th className="border border-slate-400 p-2 text-center w-32">Skor (1–4)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SUPERVISION_INDICATORS.map((ind, idx) => (
-                  <tr key={ind.key}>
-                    <td className="border border-slate-400 p-2 text-center">{idx + 1}</td>
-                    <td className="border border-slate-400 p-2">{ind.label}</td>
-                    <td className="border border-slate-400 p-2 text-center font-semibold">
-                      {printSingle.indikator?.[ind.key] ?? 0}
-                    </td>
-                  </tr>
-                ))}
-                <tr className="bg-slate-100 font-bold">
-                  <td colSpan="2" className="border border-slate-400 p-2 text-right">Skor Akhir (Konversi 100)</td>
-                  <td className="border border-slate-400 p-2 text-center">{printSingle.skor}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="space-y-2 border border-slate-400 p-3 rounded">
-            <div><span className="font-semibold">Catatan Supervisor:</span> {printSingle.catatan || '-'}</div>
-            <div><span className="font-semibold">Rekomendasi Perbaikan:</span> {printSingle.rekomendasi || '-'}</div>
-          </div>
-
-          <div className="flex justify-between pt-8 px-6">
-            <div className="text-center">
-              <p>Supervisor,</p>
-              <div className="h-16" />
-              <p className="font-bold underline">{reportSettings.supervisorName || '(..........................................)'}</p>
-              <p>NIP. {reportSettings.supervisorNip || '....................................'}</p>
-            </div>
-            <div className="text-center">
-              <p>Wates, 25 Desember 2026</p>
-              <p>Kepala SMP Negeri 3 Wates,</p>
-              <div className="h-16" />
-              <p className="font-bold underline">{reportSettings.principalName || '(..........................................)'}</p>
-              <p>NIP. {reportSettings.principalNip || '....................................'}</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL PENGATURAN KOP SURAT & TANDA TANGAN */}
-      {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
-              <h3 className="text-sm font-bold text-[#0f172a]">Pengaturan Kop Surat & Tanda Tangan</h3>
-              <button onClick={() => setIsSettingsOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-4 space-y-4 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
-                <label className="block font-semibold text-[#0f172a]">Unggah Kop Surat (PNG / JPG)</label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#1e40af] text-white font-semibold cursor-pointer">
-                    <ImageIcon className="w-4 h-4" />
-                    Pilih File Kop Surat
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/jpg,image/webp"
-                      onChange={handleUploadKop}
-                      className="hidden"
-                    />
-                  </label>
-                  {reportSettings.kopImage && (
-                    <button
-                      type="button"
-                      onClick={() => setReportSettings((prev) => ({ ...prev, kopImage: '' }))}
-                      className="px-3 py-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-medium"
-                    >
-                      Hapus Kop
-                    </button>
-                  )}
-                </div>
-                {reportSettings.kopImage ? (
-                  <div className="mt-2 p-2 bg-white border border-slate-200 rounded-lg">
-                    <img
-                      src={reportSettings.kopImage}
-                      alt="Preview Kop Surat"
-                      className="max-h-28 mx-auto object-contain"
-                    />
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-slate-500 italic">
-                    Belum ada kop diunggah. Laporan akan menggunakan kop teks default SMP Negeri 3 Wates.
-                  </p>
-                )}
-              </div>
-
-              <div className="p-3 bg-sky-50/70 border border-sky-100 rounded-xl space-y-3">
-                <p className="font-semibold text-[#0f172a]">Data Supervisor (Input Manual)</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-medium text-slate-600 mb-1">Nama Supervisor</label>
-                    <input
-                      type="text"
-                      value={reportSettings.supervisorName}
-                      onChange={(e) => setReportSettings({ ...reportSettings, supervisorName: e.target.value })}
-                      placeholder="Contoh: Dra. Siti Rahayu, M.Pd."
-                      className="w-full p-2 bg-white border border-sky-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-medium text-slate-600 mb-1">NIP Supervisor</label>
-                    <input
-                      type="text"
-                      value={reportSettings.supervisorNip}
-                      onChange={(e) => setReportSettings({ ...reportSettings, supervisorNip: e.target.value })}
-                      placeholder="Contoh: 19720101 199802 2 001"
-                      className="w-full p-2 bg-white border border-sky-200 rounded-lg"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl space-y-3">
-                <p className="font-semibold text-[#0f172a]">Data Kepala Sekolah (Input Manual)</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-medium text-slate-600 mb-1">Nama Kepala Sekolah</label>
-                    <input
-                      type="text"
-                      value={reportSettings.principalName}
-                      onChange={(e) => setReportSettings({ ...reportSettings, principalName: e.target.value })}
-                      placeholder="Contoh: Drs. Ahmad Subarjo, M.Pd."
-                      className="w-full p-2 bg-white border border-emerald-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-medium text-slate-600 mb-1">NIP Kepala Sekolah</label>
-                    <input
-                      type="text"
-                      value={reportSettings.principalNip}
-                      onChange={(e) => setReportSettings({ ...reportSettings, principalNip: e.target.value })}
-                      placeholder="Contoh: 19680510 199403 1 004"
-                      className="w-full p-2 bg-white border border-emerald-200 rounded-lg"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsSettingsOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-[#1e3a8a] text-white font-semibold"
-                >
-                  Simpan & Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL TAMBAH / EDIT SUPERVISI AKADEMIK */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
-              <h3 className="text-sm font-bold text-[#0f172a]">
-                {editingItem ? 'Edit Data Supervisi Akademik' : 'Catat Supervisi Akademik Baru'}
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSave} className="p-4 space-y-4 text-xs">
-              <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl space-y-3">
-                <div>
-                  <label className="block font-semibold text-[#0f172a] mb-1">
-                    Pilih Guru (dari Data Master Excel/CSV) *
-                  </label>
-                  <select
-                    required
-                    value={form.guru}
-                    onChange={(e) => handleSelectTeacher(e.target.value)}
-                    className="w-full p-2 bg-white border border-blue-200 rounded-lg font-medium"
-                  >
-                    <option value="">-- Pilih Nama Guru --</option>
-                    {teachers.map((t) => (
-                      <option key={t.id} value={t.guru}>
-                        {t.guru} — {t.mapel} ({t.nip || 'Non-NIP'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">NIP (Otomatis)</label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={form.nip}
-                      placeholder="Terisi otomatis"
-                      className="w-full p-2 border border-slate-200 bg-slate-100 text-slate-700 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Mata Pelajaran (Otomatis)</label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={form.mapel}
-                      placeholder="Terisi otomatis"
-                      className="w-full p-2 border border-slate-200 bg-slate-100 text-slate-700 rounded-lg"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Kelas</label>
-                  <input
-                    type="text"
-                    value={form.kelas}
-                    onChange={(e) => setForm({ ...form, kelas: e.target.value })}
-                    className="w-full p-2 border border-slate-200 rounded-lg"
-                    placeholder="Contoh: VIII A"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Tanggal Observasi</label>
-                  <input
-                    type="date"
-                    value={form.tanggal}
-                    onChange={(e) => setForm({ ...form, tanggal: e.target.value })}
-                    className="w-full p-2 border border-slate-200 rounded-lg"
-                  />
-                </div>
-              </div>
-
-              {/* Indikator PMM & 3 Fokus Perilaku */}
-              <div className="p-3 bg-sky-50/70 border border-sky-100 rounded-xl space-y-3">
-                <div>
-                  <label className="block font-semibold text-[#0f172a] mb-1">
-                    Indikator Pengelolaan Kinerja PMM
-                  </label>
-                  <select
-                    value={form.indikatorPMM}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        indikatorPMM: e.target.value,
-                        fokusPerilaku: []
-                      })
-                    }
-                    className="w-full p-2 bg-white border border-sky-200 rounded-lg"
-                  >
-                    {PMM_INDICATORS.map((ind) => (
-                      <option key={ind} value={ind}>
-                        {ind}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <p className="font-semibold text-slate-700 mb-1.5">
-                    Pilih Fokus Perilaku (Bisa centang 1, 2, atau semua 3 pilihan):
-                  </p>
-                  <div className="space-y-2">
-                    {(PMM_FOKUS_MAP[form.indikatorPMM] || []).map((fokus) => {
-                      const selected = form.fokusPerilaku.find((f) => f.label === fokus);
-                      return (
-                        <div
-                          key={fokus}
-                          className={`p-2.5 rounded-lg border transition ${
-                            selected ? 'bg-white border-sky-400' : 'bg-white/60 border-slate-200'
-                          }`}
-                        >
-                          <label className="flex items-start gap-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={!!selected}
-                              onChange={() => toggleFokus(fokus)}
-                              className="mt-0.5 accent-sky-600"
-                            />
-                            <span className="text-[11px] text-slate-800 leading-snug">{fokus}</span>
-                          </label>
-                          {selected && (
-                            <div className="mt-2 pl-6">
-                              <select
-                                value={selected.nilai}
-                                onChange={(e) => updateFokusNilai(fokus, e.target.value)}
-                                className="w-full sm:w-auto px-2.5 py-1 text-[11px] bg-sky-50 border border-sky-200 rounded-md font-medium text-sky-900"
-                              >
-                                {PMM_RATINGS.map((r) => (
-                                  <option key={r} value={r}>
-                                    {r}
-                                  </option>
-                                ))}
-                              </select>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filtered.map((s, idx) => (
+                      <tr key={s.id} className="hover:bg-slate-50 align-top">
+                        <td className="p-3">{idx + 1}</td>
+                        <td className="p-3 min-w-[160px]">
+                          <div className="font-semibold">{s.guru}</div>
+                          <div className="text-[11px] text-slate-500">{s.mapel} {s.kelas ? `• ${s.kelas}` : ''}</div>
+                          {s.nip && <div className="text-[10px] text-slate-400">NIP. {s.nip}</div>}
+                        </td>
+                        <td className="p-3 whitespace-nowrap">{s.tanggal}</td>
+                        <td className="p-3 min-w-[240px]">
+                          <span className="inline-block px-2 py-0.5 rounded bg-blue-50 text-blue-800 font-semibold text-[10px] mb-1">{s.indikatorPMM}</span>
+                          {(s.fokusPerilaku || []).map((fp, i) => (
+                            <div key={i} className="text-[11px] bg-slate-50 border border-slate-100 rounded p-1.5 mb-1">
+                              <div>• {fp.label}</div>
+                              <span className="inline-block mt-0.5 text-[10px] font-semibold text-emerald-700">{fp.nilai}</span>
                             </div>
+                          ))}
+                        </td>
+                        <td className="p-3 text-center font-bold text-[#1e3a8a]">{s.skor}</td>
+                        <td className="p-3 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded-full border text-[10px] ${STATUS_BADGE[s.status] || 'bg-slate-100'}`}>{s.status}</span>
+                        </td>
+                        <td className="p-3 min-w-[160px] text-slate-600">{s.catatan || '-'}</td>
+                        <td className="p-3 text-center whitespace-nowrap space-x-1">
+                          <button onClick={() => handlePrintSingle(s)} className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100">PDF</button>
+                          <button onClick={() => openEdit(s)} className="px-2 py-1 rounded bg-sky-50 text-sky-700 font-semibold hover:bg-sky-100">Edit</button>
+                          <button onClick={() => setDeleteTarget(s)} className="px-2 py-1 rounded bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100">Hapus</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </main>
+
+          {/* Modal Pengaturan Kop & TTD */}
+          {isSettingsOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-5 space-y-3 text-xs">
+                <h3 className="text-sm font-bold">Pengaturan Kop Surat & Tanda Tangan</h3>
+                <div>
+                  <label className="block font-semibold mb-1">Unggah Gambar Kop Surat (PNG/JPG)</label>
+                  <input type="file" accept="image/*" onChange={handleUploadKop} className="w-full" />
+                  {reportSettings.kopImage && <img src={reportSettings.kopImage} alt="Kop" className="max-h-24 mt-2 mx-auto" />}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="text" placeholder="Nama Supervisor" value={reportSettings.supervisorName} onChange={(e) => setReportSettings({ ...reportSettings, supervisorName: e.target.value })} className="p-2 border rounded-lg" />
+                  <input type="text" placeholder="NIP Supervisor" value={reportSettings.supervisorNip} onChange={(e) => setReportSettings({ ...reportSettings, supervisorNip: e.target.value })} className="p-2 border rounded-lg" />
+                  <input type="text" placeholder="Nama Kepala Sekolah" value={reportSettings.principalName} onChange={(e) => setReportSettings({ ...reportSettings, principalName: e.target.value })} className="p-2 border rounded-lg" />
+                  <input type="text" placeholder="NIP Kepala Sekolah" value={reportSettings.principalNip} onChange={(e) => setReportSettings({ ...reportSettings, principalNip: e.target.value })} className="p-2 border rounded-lg" />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button onClick={() => setIsSettingsOpen(false)} className="px-4 py-2 border rounded-lg">Tutup</button>
+                  <button onClick={saveSettings} className="px-4 py-2 bg-[#1e3a8a] text-white rounded-lg font-semibold">Simpan</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Tambah / Edit Supervisi */}
+          {isModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5">
+                <h3 className="text-sm font-bold mb-3">{editingItem ? 'Edit Supervisi' : 'Catat Supervisi Baru'}</h3>
+                <form onSubmit={handleSave} className="space-y-3 text-xs">
+                  <select required value={form.guru} onChange={(e) => handleSelectTeacher(e.target.value)} className="w-full p-2 border rounded-lg">
+                    <option value="">-- Pilih Guru --</option>
+                    {teachers.map((t) => <option key={t.id} value={t.guru}>{t.guru} — {t.mapel}</option>)}
+                  </select>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <input readOnly value={form.nip} placeholder="NIP" className="p-2 border bg-slate-100 rounded-lg" />
+                    <input readOnly value={form.mapel} placeholder="Mapel" className="p-2 border bg-slate-100 rounded-lg" />
+                    <input value={form.kelas} onChange={(e) => setForm({ ...form, kelas: e.target.value })} placeholder="Kelas" className="p-2 border rounded-lg" />
+                    <input type="date" value={form.tanggal} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} className="p-2 border rounded-lg" />
+                  </div>
+                  <div className="p-3 bg-sky-50 border border-sky-100 rounded-xl space-y-2">
+                    <label className="font-semibold">Indikator Pengelolaan Kinerja PMM</label>
+                    <select value={form.indikatorPMM} onChange={(e) => setForm({ ...form, indikatorPMM: e.target.value, fokusPerilaku: [] })} className="w-full p-2 bg-white border rounded-lg">
+                      {PMM_INDICATORS.map((ind) => <option key={ind}>{ind}</option>)}
+                    </select>
+                    {(PMM_FOKUS_MAP[form.indikatorPMM] || []).map((f) => {
+                      const sel = form.fokusPerilaku.find((x) => x.label === f);
+                      return (
+                        <div key={f} className="bg-white p-2 rounded border">
+                          <label className="flex gap-2 items-start cursor-pointer">
+                            <input type="checkbox" checked={!!sel} onChange={() => toggleFokus(f)} />
+                            <span>{f}</span>
+                          </label>
+                          {sel && (
+                            <select value={sel.nilai} onChange={(e) => updateFokusNilai(f, e.target.value)} className="mt-1 ml-5 p-1 border rounded bg-sky-50">
+                              {PMM_RATINGS.map((r) => <option key={r}>{r}</option>)}
+                            </select>
                           )}
                         </div>
                       );
                     })}
                   </div>
-                </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 bg-slate-50 rounded-xl border">
+                    {SUPERVISION_INDICATORS.map((ind) => (
+                      <div key={ind.key} className="flex items-center justify-between bg-white p-2 rounded border">
+                        <span>{ind.label}</span>
+                        <select value={form.indikator[ind.key]} onChange={(e) => setForm({ ...form, indikator: { ...form.indikator, [ind.key]: Number(e.target.value) } })} className="p-1 border rounded">
+                          <option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <textarea rows="2" placeholder="Catatan Supervisor" value={form.catatan} onChange={(e) => setForm({ ...form, catatan: e.target.value })} className="p-2 border rounded-lg" />
+                    <textarea rows="2" placeholder="Rekomendasi Perbaikan" value={form.rekomendasi} onChange={(e) => setForm({ ...form, rekomendasi: e.target.value })} className="p-2 border rounded-lg" />
+                  </div>
+                  <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full p-2 border rounded-lg">
+                    <option value="Dalam proses">Dalam proses</option>
+                    <option value="Selesai">Selesai</option>
+                    <option value="Perlu tindak lanjut">Perlu tindak lanjut</option>
+                  </select>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 border rounded-lg">Batal</button>
+                    <button type="submit" className="px-4 py-2 bg-[#1e3a8a] text-white rounded-lg font-semibold">Simpan</button>
+                  </div>
+                </form>
               </div>
-
-              {/* Indikator Observasi Skala 1–4 */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[#0f172a]">Penilaian Indikator Observasi (Skala 1–4)</span>
-                  <span className="px-2 py-0.5 rounded bg-[#1e3a8a] text-white font-bold text-[11px]">
-                    Skor Otomatis: {calcScore(form.indikator)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {SUPERVISION_INDICATORS.map((ind) => (
-                    <div
-                      key={ind.key}
-                      className="flex items-center justify-between bg-white p-2 rounded-lg border border-slate-200"
-                    >
-                      <span className="text-[11px] text-slate-700 pr-2">{ind.label}</span>
-                      <select
-                        value={form.indikator[ind.key]}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            indikator: { ...form.indikator, [ind.key]: Number(e.target.value) }
-                          })
-                        }
-                        className="px-2 py-1 border border-slate-200 rounded-md font-semibold text-[#1e3a8a]"
-                      >
-                        <option value={1}>1 - Kurang</option>
-                        <option value={2}>2 - Cukup</option>
-                        <option value={3}>3 - Baik</option>
-                        <option value={4}>4 - Sangat Baik</option>
-                      </select>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Status Supervisi</label>
-                <select
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  className="w-full p-2 border border-slate-200 rounded-lg"
-                >
-                  <option value="Dalam proses">Dalam proses</option>
-                  <option value="Selesai">Selesai</option>
-                  <option value="Perlu tindak lanjut">Perlu tindak lanjut</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Catatan Supervisor</label>
-                  <textarea
-                    rows="2"
-                    value={form.catatan}
-                    onChange={(e) => setForm({ ...form, catatan: e.target.value })}
-                    className="w-full p-2 border border-slate-200 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Rekomendasi Perbaikan</label>
-                  <textarea
-                    rows="2"
-                    value={form.rekomendasi}
-                    onChange={(e) => setForm({ ...form, rekomendasi: e.target.value })}
-                    className="w-full p-2 border border-slate-200 rounded-lg"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 font-medium"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#1e3a8a] text-white font-semibold"
-                >
-                  Simpan Supervisi
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL KONFIRMASI HAPUS */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl p-5 max-w-sm w-full text-center">
-            <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto mb-2" />
-            <h4 className="text-sm font-bold text-slate-800">Hapus Data Supervisi?</h4>
-            <p className="text-xs text-slate-500 mt-1">
-              Anda akan menghapus supervisi atas nama <strong>{deleteTarget.guru}</strong>.
-            </p>
-            <div className="flex justify-center gap-2 mt-4">
-              <button
-                onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium"
-              >
-                Batal
-              </button>
-              <button
-                onClick={confirmDelete}
-                className="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold"
-              >
-                Ya, Hapus
-              </button>
             </div>
-          </div>
+          )}
+
+          {/* Modal Hapus */}
+          {deleteTarget && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl p-5 max-w-sm w-full text-center text-xs">
+                <p className="font-bold text-sm mb-1">Hapus Data Supervisi?</p>
+                <p className="text-slate-500 mb-4">{deleteTarget.guru}</p>
+                <div className="flex justify-center gap-2">
+                  <button onClick={() => setDeleteTarget(null)} className="px-4 py-2 border rounded-lg">Batal</button>
+                  <button onClick={confirmDelete} className="px-4 py-2 bg-rose-600 text-white rounded-lg font-semibold">Ya, Hapus</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      )}
-    </div>
-  );
-}
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
