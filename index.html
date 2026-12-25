@@ -9,6 +9,7 @@
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     @media print {
       body { background: #fff !important; }
@@ -329,18 +330,20 @@
       const handleImportTeachers = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = async (evt) => {
-          const text = evt.target?.result;
-          if (typeof text !== 'string') return;
-          const lines = text.split(/\r?\n/).filter((l) => l.trim());
+        const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+
+        const processRows = async (rows) => {
           const parsed = [];
-          lines.forEach((line, idx) => {
-            if (idx === 0 && /nama|guru/i.test(line)) return;
-            const delimiter = line.includes(';') ? ';' : ',';
-            const cols = line.split(delimiter).map((c) => c.replace(/^"|"$/g, '').trim());
-            if (cols[0]) parsed.push({ guru: cols[0], nip: cols[1] || '', mapel: cols[2] || '' });
+          rows.forEach((cols, idx) => {
+            if (!Array.isArray(cols) || cols.length === 0) return;
+            const c0 = String(cols[0] ?? '').trim();
+            const c1 = String(cols[1] ?? '').trim();
+            const c2 = String(cols[2] ?? '').trim();
+            // Lewati baris header
+            if (idx === 0 && /nama|guru/i.test(c0)) return;
+            if (c0) parsed.push({ guru: c0, nip: c1, mapel: c2 });
           });
+
           if (parsed.length > 0) {
             if (supabaseClient) {
               await supabaseClient.from('teachers').insert(parsed);
@@ -349,10 +352,35 @@
               ...prev,
               ...parsed.map((p, i) => ({ ...p, id: Date.now() + i }))
             ]);
-            showNotice(`Berhasil memuat ${parsed.length} data guru.`);
+            showNotice(`Berhasil mengimpor ${parsed.length} data guru dari Excel.`);
+          } else {
+            showNotice('Tidak ada data guru valid ditemukan. Pastikan kolom: Nama Guru, NIP, Mata Pelajaran.');
           }
         };
-        reader.readAsText(file);
+
+        const reader = new FileReader();
+        if (isExcel && window.XLSX) {
+          reader.onload = async (evt) => {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = window.XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = window.XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+            await processRows(rows);
+          };
+          reader.readAsArrayBuffer(file);
+        } else {
+          reader.onload = async (evt) => {
+            const text = evt.target?.result;
+            if (typeof text !== 'string') return;
+            const lines = text.split(/\r?\n/).filter((l) => l.trim());
+            const rows = lines.map((line) => {
+              const delimiter = line.includes(';') ? ';' : ',';
+              return line.split(delimiter).map((c) => c.replace(/^"|"$/g, '').trim());
+            });
+            await processRows(rows);
+          };
+          reader.readAsText(file);
+        }
         e.target.value = '';
       };
 
@@ -466,8 +494,8 @@
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => setIsSettingsOpen(true)} className="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-xs font-semibold">Kop & TTD</button>
                 <label className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold cursor-pointer">
-                  Impor Guru (CSV)
-                  <input type="file" accept=".csv,.txt" onChange={handleImportTeachers} className="hidden" />
+                  Impor Guru (Excel)
+                  <input type="file" accept=".xlsx,.xls,.csv" onChange={handleImportTeachers} className="hidden" />
                 </label>
                 <button onClick={handleExportCSV} className="px-3 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-xs font-semibold">Ekspor Excel</button>
               </div>
